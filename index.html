@@ -1208,8 +1208,16 @@ function musStop(){if(musTimer){clearInterval(musTimer);musTimer=null;}}
 function paintMus(){var b=$('musBtn');b.textContent='🎵';b.setAttribute('aria-pressed',musicOn?'true':'false');b.setAttribute('aria-label',musicOn?'关掉背景音乐':'打开背景音乐');}
 $('musBtn').onclick=function(){musicOn=!musicOn;try{localStorage.setItem('hypy-music',musicOn?'1':'0');}catch(e){}paintMus();if(musicOn)musStart();else musStop();};
 paintMus();
-function musKick(){if(!musStarted){musStarted=true;musStart();}}
-document.addEventListener('pointerdown',musKick,{once:true});document.addEventListener('keydown',musKick,{once:true});
+function musKick(){
+  if(!musicOn)return;
+  var a=ac();if(!a)return;
+  if(a.state!=='running'){try{a.resume();}catch(e){}}
+  musStarted=true;musStart();
+  if(a.state==='running'){['pointerdown','touchstart','touchend','click','keydown'].forEach(function(n){document.removeEventListener(n,musKick,true);});}
+}
+['pointerdown','touchstart','touchend','click','keydown'].forEach(function(n){document.addEventListener(n,musKick,true);});
+try{musKick();}catch(e){}
+window.addEventListener('load',function(){try{musKick();}catch(e){}});
 document.addEventListener('visibilitychange',function(){if(document.hidden)musStop();else if(musicOn&&musStarted)musStart();});
 paintSnd();
 
