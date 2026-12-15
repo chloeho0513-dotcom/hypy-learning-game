@@ -63,8 +63,17 @@ header p{margin:0;color:var(--muted);font-size:1.1rem}
 .topbar .ttl{flex:1;min-width:0;font:400 1.35rem/1.1 var(--display);letter-spacing:.03em;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .banana{font-weight:700;font-size:1.05rem;padding:8px 12px;border-radius:14px;background:var(--orange-soft);border:2px solid var(--orange);white-space:nowrap}
 .snd{min-width:52px;padding:0 10px!important}
-#voiceBtn{font-size:.9rem;white-space:nowrap}
-@media (max-width:420px){.topbar .ttl{display:none}.topbar{flex-wrap:wrap}.topbar .banana{margin-left:auto}}
+.sndgrp{display:flex;gap:6px;margin-left:auto;flex:none}
+.sndgrp .snd{min-width:48px;width:48px;min-height:48px;padding:0!important;font-size:1.35rem;border-radius:14px}
+#musBtn[aria-pressed="false"]{opacity:.55;text-decoration:line-through}
+.topbar #lgChip{min-height:38px;padding:0 12px;font-size:.95rem;white-space:nowrap}
+@media (max-width:520px){
+  .topbar{flex-wrap:wrap;row-gap:6px;padding:8px 0}
+  .topbar .ttl{display:none}
+  .topbar .btn#homeBtn{min-height:48px;font-size:1.05rem}
+  .banana{font-size:1.1rem;padding:10px 12px}
+  .topbar #lgChip{order:9;flex:1 0 100%;justify-content:flex-end;min-height:34px;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:.92rem;padding:0 4px}
+}
 .view[hidden]{display:none}
 /* ---- map ---- */
 .map{position:relative;aspect-ratio:3/4.5;max-width:520px;margin:0 auto;border-radius:26px;overflow:hidden;background:linear-gradient(#a9dcff 0%,#6cc0f2 45%,#3a9fe0 100%);border:4px solid #1f66dc;box-shadow:0 8px 0 var(--shadow);color:#142a4f}
@@ -138,9 +147,10 @@ header p{margin:0;color:var(--muted);font-size:1.1rem}
     <button class="btn ghost" id="homeBtn" type="button" aria-label="回到地图">🗺️ 地图</button>
     <div class="ttl" id="ttl">拼音大冒险</div>
     <div class="banana" id="banana" aria-label="香蕉数量">🍌 0</div>
-    <button class="btn ghost snd" id="voiceBtn" type="button" aria-label="换读音的声音">声音</button>
+    <div class="sndgrp">
     <button class="btn ghost snd" id="sndBtn" type="button" aria-pressed="true" aria-label="音效开关">🔊</button>
     <button class="btn ghost snd" id="musBtn" type="button" aria-pressed="false" aria-label="背景音乐开关">🎵</button>
+    </div>
   </div>
 
   <div class="warn" id="warn" role="alert"></div>
@@ -1124,37 +1134,81 @@ $('sndBtn').onclick=function(){muted=!muted;try{localStorage.setItem('hypy-mute'
 /* ---- background music (made in the browser, no files) ---- */
 var musicOn=true,musTimer=null,musNext=0,musStep=0,musGain=null,musStarted=false;
 try{musicOn=localStorage.getItem('hypy-music')!=='0';}catch(e){}
-var MEL=[0,2,4,7,9,7,4,2, 4,7,9,12,9,7,4,2, 0,4,7,9,7,4,2,4, 7,9,7,4,2,0,2,0];
-var BASS=[0,0,-3,-3,-5,-5,-3,-3];
+var PENT=[0,2,4,7,9],BPM=88,UN=60/BPM/2,SONG=[],SONGLEN=0;
+function degSemi(d){return 12+PENT[((d%5)+5)%5]+12*Math.floor(d/5);}
 function mf(n){return 261.63*Math.pow(2,n/12);}
-function musNote(t,f,d,type,v){var a=AC,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(musGain);o.start(t);o.stop(t+d+.05);}
+function mfx(n){return mf(n);}
+(function buildSong(){
+  var ARP={0:[0,4,7,12],'-3':[0,3,7,12],'-5':[0,2,7,12],'-8':[0,3,5,12],'-10':[0,5,7,12]};
+  function put(u,k,semi,d,v){(SONG[u]=SONG[u]||[]).push([k,semi,d*UN,v]);}
+  function phrase(u0,str,k,tr,v){var u=u0;str.split(' ').forEach(function(t){var p=t.split(':'),d=+p[1];if(p[0]!=='r')put(u,k,degSemi(+p[0])+(tr||0),d,v);u+=d;});return u;}
+  function comp(u0,roots,mode,vol){
+    roots.forEach(function(r,b){var u=u0+b*8,a=ARP[r];
+      put(u,'bass',r-12,6,.7*vol);put(u+4,'bass',r-12+(a[2]),3,.45*vol);
+      if(mode==='full'){for(var i=0;i<8;i++)put(u+i,'pluck',r+a[[0,1,2,3,2,1,2,3][i]]-(i%2?0:0),1.6,.2*vol);}
+      else if(mode==='sparse'){for(var i=0;i<8;i+=2)put(u+i,'pluck',r+a[[1,2,3,2][i/2]],2,.22*vol);}
+      else{for(var i=0;i<8;i+=4)put(u+i,'pluck',r+a[1],3,.2*vol),put(u+i+2,'pluck',r+a[2],3,.18*vol);}
+    });
+  }
+  function sweep(u,top){for(var i=0;i<8;i++)put(u,'pluck',degSemi(top-7+i)+0,2.5,.13),SONG[u][SONG[u].length-1][2]+=0,SONG[u][SONG[u].length-1].push(i*.045);}
+  var A=['2:2 3:1 4:1 3:2 2:1 0:1 1:2 2:2 0:4','1:2 2:1 3:1 2:2 1:1 0:1 2:4 -1:2 0:2','4:2 3:1 2:1 3:2 4:2 5:2 4:2 3:4','3:2 2:1 1:1 2:2 1:1 0:1 0:8'];
+  var B=['5:3 4:1 3:2 4:2 3:2 2:2 1:2 2:2','5:2 6:2 7:4 6:2 5:2 3:4','7:3 6:1 5:2 6:2 5:2 4:2 3:2 1:2','2:2 3:2 4:2 3:2 5:8'];
+  var C=['3:1 r:1 3:1 r:1 5:2 3:2 2:1 r:1 2:1 r:1 4:2 2:2','4:1 r:1 4:1 r:1 6:2 4:2 3:1 r:1 3:1 r:1 5:2 3:2','5:1 r:1 5:1 r:1 7:2 5:2 4:1 r:1 4:1 r:1 6:2 4:2','2:2 1:2 0:2 -1:2 0:8'];
+  var RA=[0,-3,-5,0,-3,-8,-5,0],RB=[-3,-5,0,-8,-3,-10,-5,0],RC=[0,-5,-3,-8,0,-5,-10,-5];
+  var layout=[['A','pluck','full',0],['A','flute','full',0],['B','flute','full',0],['A','pluck','sparse',0],['C','bell','sparse',0],['B','pluck','full',0],['A','flute','full',0]];
+  var u=0;
+  layout.forEach(function(s,si){
+    var P=s[0]==='A'?A:s[0]==='B'?B:C,R=s[0]==='A'?RA:s[0]==='B'?RB:RC;
+    comp(u,R,s[2],s[0]==='C'?.9:1);
+    if(si===0||si===5)put(u,'pluck',degSemi(-2),4,.0001);
+    var x=u;P.forEach(function(p){x=phrase(x,p,s[1],s[0]==='B'&&s[1]==='pluck'?0:0,s[1]==='bell'?.5:.55);});
+    if(si===1||si===6)phrase(u,A.join(' '),'bell',12,.14);
+    u+=64;
+  });
+  SONGLEN=u;
+})();
+function musNote(t,f,d,k,v,off){
+  var a=AC;t+=off||0;var g=a.createGain();g.connect(musGain);
+  if(k==='flute'){
+    var o=a.createOscillator(),o2=a.createOscillator(),l=a.createOscillator(),lg=a.createGain();
+    o.type='sine';o2.type='sine';o.frequency.value=f;o2.frequency.value=f*2;l.frequency.value=5;lg.gain.value=f*.004;l.connect(lg);lg.connect(o.frequency);
+    var g2=a.createGain();g2.gain.value=.12;o2.connect(g2);g2.connect(g);o.connect(g);
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v*.9,t+.07);g.gain.setValueAtTime(v*.8,t+Math.max(.08,d*.8));g.gain.linearRampToValueAtTime(.0001,t+d+.12);
+    [o,o2,l].forEach(function(n){n.start(t);n.stop(t+d+.2);});
+  }else if(k==='bell'){
+    var b1=a.createOscillator(),b2=a.createOscillator(),gb=a.createGain();b1.type='sine';b2.type='sine';b1.frequency.value=f*2;b2.frequency.value=f*2*2.76;gb.gain.value=.18;b2.connect(gb);gb.connect(g);b1.connect(g);
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+Math.max(.5,d*1.5));
+    b1.start(t);b2.start(t);b1.stop(t+Math.max(.5,d*1.5)+.05);b2.stop(t+Math.max(.5,d*1.5)+.05);
+  }else{
+    var p1=a.createOscillator(),p2=a.createOscillator(),gp=a.createGain(),lp=a.createBiquadFilter();
+    var bass=(k==='bass');p1.type=bass?'sine':'triangle';p2.type='sine';p1.frequency.value=f;p2.frequency.value=f*2;gp.gain.value=bass?.0:.3;
+    lp.type='lowpass';lp.frequency.value=bass?600:3200;p1.connect(lp);if(!bass){p2.connect(gp);gp.connect(lp);}lp.connect(g);
+    var dur=bass?d*1.1:Math.max(.9,d*1.3);
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    p1.start(t);p2.start(t);p1.stop(t+dur+.05);p2.stop(t+dur+.05);
+  }
+}
 function musSched(){
   if(!musicOn||!AC)return;
-  var beat=.3;
   while(musNext<AC.currentTime+.6){
-    var i=musStep%MEL.length;
-    musNote(musNext,mf(MEL[i]+12),beat*1.6,'triangle',.5);
-    if(i%4===0)musNote(musNext,mf(BASS[(i/4)%BASS.length]-12),beat*3.6,'sine',.6);
-    if(i%2===1)musNote(musNext,mf(MEL[i]+24),.12,'sine',.12);
-    musNext+=beat;musStep++;
+    var evs=SONG[musStep%SONGLEN];
+    if(evs)for(var i=0;i<evs.length;i++){var e=evs[i];if(e[3]>.001)musNote(musNext,mf(e[1]),e[2],e[0],e[3],e[4]);}
+    musNext+=UN;musStep++;
   }
 }
 function musStart(){
   if(!musicOn)return;var a=ac();if(!a)return;
-  if(!musGain){musGain=a.createGain();musGain.gain.value=.07;musGain.connect(a.destination);}
+  if(!musGain){musGain=a.createGain();musGain.gain.value=.16;musGain.connect(a.destination);}
   if(musTimer)return;musNext=a.currentTime+.1;musTimer=setInterval(musSched,200);musSched();
 }
 function musStop(){if(musTimer){clearInterval(musTimer);musTimer=null;}}
-function paintMus(){var b=$('musBtn');b.textContent=musicOn?'🎵':'🎵✕';b.style.opacity=musicOn?1:.6;b.setAttribute('aria-pressed',musicOn?'true':'false');b.setAttribute('aria-label',musicOn?'关掉背景音乐':'打开背景音乐');}
+function paintMus(){var b=$('musBtn');b.textContent='🎵';b.setAttribute('aria-pressed',musicOn?'true':'false');b.setAttribute('aria-label',musicOn?'关掉背景音乐':'打开背景音乐');}
 $('musBtn').onclick=function(){musicOn=!musicOn;try{localStorage.setItem('hypy-music',musicOn?'1':'0');}catch(e){}paintMus();if(musicOn)musStart();else musStop();};
 paintMus();
 function musKick(){if(!musStarted){musStarted=true;musStart();}}
 document.addEventListener('pointerdown',musKick,{once:true});document.addEventListener('keydown',musKick,{once:true});
 document.addEventListener('visibilitychange',function(){if(document.hidden)musStop();else if(musicOn&&musStarted)musStart();});
 paintSnd();
-function paintVoice(){var b=$('voiceBtn');b.textContent=useClips?'🎙️ 录音':'🗣️ 自带';b.setAttribute('aria-label',useClips?'现在用固定的录音声音，点一下换成设备自带的声音':'现在用设备自带的声音，点一下换成固定的录音声音');}
-$('voiceBtn').onclick=function(){useClips=!useClips;try{localStorage.setItem('hypy-voice2',useClips?'clip':'device');}catch(e){}paintVoice();speak(byId[cur].say,null,pitchFor(byId[cur].sayT));};
-paintVoice();
 
 /* ---- the two characters (drawn here, original) ---- */
 function monkeySVG(mood){
@@ -1378,7 +1432,7 @@ saveProg=function(){baseSave();push();};
 function push(){if(!sess)return;clearTimeout(timer);timer=setTimeout(function(){rpc('hypy_save',{p_token:sess.token,p_progress:PROG}).then(function(r){if(r&&r.error==='session'){sess=null;try{localStorage.removeItem(SK);}catch(e){}openLg('登录过期了，请重新登录。');}}).catch(function(){});},700);}
 function chip(){
   var b=$('lgChip');
-  if(!b){b=document.createElement('button');b.id='lgChip';b.className='btn ghost snd';b.type='button';var m=$('musBtn');m.parentNode.insertBefore(b,m);
+  if(!b){b=document.createElement('button');b.id='lgChip';b.className='btn ghost snd';b.type='button';$('musBtn').closest('.topbar').appendChild(b);
     b.onclick=function(){if(!sess){openLg();return;}if(confirm('退出账号 '+sess.uid+'？\n（已玩的关卡已经保存，下次登录还在。）')){doLogout();}};}
   b.textContent=sess?'👤 '+sess.uid:'👤 登录';
 }
