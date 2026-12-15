@@ -770,10 +770,10 @@ function renderChoose(){
 
 /* ================= 打一打 ================= */
 var T={};
-var HOWTO='<p class="howto"><b>怎么打：</b>拼音后面加声调数字。一声 1，二声 2，三声 3，四声 4，轻声不用加。<br>例：妈 ma1　麻 ma2　马 ma3　骂 ma4　妈妈 ma1ma</p>';
-function tS(t){return {kind:'S',ask:'听一听，打出拼音和声调',audio:t.c,pitch:pitchFor(sylTone(t.s)),show:'',target:t.s,ans:markSyl(t.s)+'（'+t.s+'）'};}
-function tW(w){return {kind:'W',ask:'这个词怎么拼？打出拼音和声调',audio:null,speakText:w.h,show:'<div class="emo" aria-hidden="true">'+w.em+'</div><div class="cn">'+esc(w.h)+'</div>',target:w.p,ans:prettyP(w.p)+'（'+numForm(w.p)+'）'};}
-function tH(w){return {kind:'W',ask:'听一听，这个词怎么拼？',audio:w.h,show:'',target:w.p,ans:w.h+' '+prettyP(w.p)+'（'+numForm(w.p)+'）'};}
+var HOWTO='<p class="howto"><b>怎么打：</b>只打拼音字母，不用打声调。<br>例：妈 ma　妈妈 mama　ü 用 v 来打：绿 lv</p>';
+function tS(t){return {kind:'S',ask:'听一听，打出拼音（不用声调）',audio:t.c,pitch:pitchFor(sylTone(t.s)),show:'',target:t.s,ans:markSyl(t.s)+'（'+plainP(t.s)+'）'};}
+function tW(w){return {kind:'W',ask:'这个词怎么拼？打出拼音（不用声调）',audio:null,speakText:w.h,show:'<div class="emo" aria-hidden="true">'+w.em+'</div><div class="cn">'+esc(w.h)+'</div>',target:w.p,ans:prettyP(w.p)+'（'+plainP(w.p)+'）'};}
+function tH(w){return {kind:'W',ask:'听一听，这个词怎么拼？（不用声调）',audio:w.h,show:'',target:w.p,ans:w.h+' '+prettyP(w.p)+'（'+plainP(w.p)+'）'};}
 function tL(d){return {kind:'L',ask:'听一听，打出这个字母（不用声调）',audio:d.say,pitch:pitchFor(d.sayT),show:'',letter:d,ans:d.lo+'（读作 '+d.syl+'）'};}
 function buildType(plan){
   var Ss=shuffle(toneBank),Ws=shuffle(WORDS),Ls=shuffle(DATA),qs=[];
@@ -794,10 +794,7 @@ function checkTyped(q,raw){
     set[q.letter.syl]=1;if(q.letter.id==='v'){set.v=1;set.yu=1;}
     return {ok:!!set[norm(tn)]};
   }
-  var num=tn.replace(/ü/g,'v').replace(/5/g,''),mark=tn.replace(/v/g,'ü');
-  var okNum=num===numForm(q.target),okMark=mark===prettyP(q.target);
-  if(okNum||okMark)return {ok:true};
-  return {ok:false,toneOnly:norm(tn)===plainP(q.target)};
+  return {ok:norm(tn)===norm(plainP(q.target))};
 }
 function renderType(){
   var box=$('v-type'),bank=toneBank.length+WORDS.length*2+DATA.length;
@@ -815,12 +812,12 @@ function renderType(){
   $('t-form').onsubmit=function(e){
     e.preventDefault();
     if(T.done)return;
-    var raw=$('t-in').value;if(!norm(raw)&&!/[1-4]/.test(raw)){$('t-in').focus();return;}
+    var raw=$('t-in').value;if(!norm(raw)){$('t-in').focus();return;}
     T.done=true;
     var r=checkTyped(q,raw);if(r.ok)T.score++;sfx(r.ok?'good':'bad');
     var inp=$('t-in');inp.disabled=true;inp.classList.add(r.ok?'good':'bad');
     var fb=$('t-fb');fb.className='fb '+(r.ok?'good':'bad');
-    fb.innerHTML=(r.ok?'✓ 答对了！':(r.toneOnly?'✗ 拼音对了，声调不对。':'✗ 差一点。'))+'<small>正确的是：'+esc(q.ans)+'</small>';
+    fb.innerHTML=(r.ok?'✓ 答对了！':'✗ 差一点。')+'<small>正确的是：'+esc(q.ans)+'</small>';
     $('t-check').hidden=true;$('t-next').hidden=false;$('t-next').focus();
     speak(say,null,q.pitch);
   };
